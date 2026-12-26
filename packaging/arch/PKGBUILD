@@ -1,0 +1,46 @@
+pkgname=adw-gtk3-for-qt
+pkgver=0.1.0
+pkgrel=2
+pkgdesc="Adwaita-inspired native Qt 5 and Qt 6 widget style with optional Noctalia colours"
+arch=('x86_64')
+license=('LGPL-2.1-only')
+depends=('glibc' 'libgcc' 'libstdc++' 'qt5-base' 'qt6-base')
+optdepends=('qt5ct: choose styles and palettes in Qt 5'
+            'qt6ct: choose styles and palettes in Qt 6')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('ce4174c427440b037a0872be4d0127b430597d9ca8a0016388904ac2b9f54bf2')
+
+build() {
+    local major qmake
+    for major in 6 5; do
+        qmake=qmake6
+        [[ $major == 5 ]] && qmake=qmake-qt5
+        mkdir -p "$srcdir/build-$major"
+        cd "$srcdir/build-$major"
+        "$qmake" "$srcdir/$pkgname-$pkgver/$pkgname.pro" \
+            "QMAKE_CXXFLAGS+=$CXXFLAGS" "QMAKE_LFLAGS+=$LDFLAGS"
+        make
+    done
+}
+
+check() {
+    local major qmake
+    for major in 6 5; do
+        qmake=qmake6
+        [[ $major == 5 ]] && qmake=qmake-qt5
+        mkdir -p "$srcdir/build-$major/tests"
+        cd "$srcdir/build-$major/tests"
+        "$qmake" "$srcdir/$pkgname-$pkgver/tests/smoke.pro"
+        make
+        QT_QPA_PLATFORM=offscreen QT_PLUGIN_PATH="$srcdir/build-$major/plugins" \
+            QT_FORCE_STDERR_LOGGING=1 ./adw-smoke
+    done
+}
+
+package() {
+    local major
+    for major in 6 5; do
+        make -C "$srcdir/build-$major" INSTALL_ROOT="$pkgdir" install
+    done
+    install -Dm644 "$srcdir/$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
