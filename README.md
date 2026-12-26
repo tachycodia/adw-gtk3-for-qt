@@ -6,7 +6,7 @@ A native theme for Qt 5 and Qt 6 Widgets that brings the look of [adw-gtk3](http
 
 I wanted the GTK and Qt apps on my Noctalia desktop to look like they belonged together. I followed [Noctalia’s GTK setup guide](https://docs.noctalia.dev/noctalia/templates/official/gtk-qt/#gtk-34-applications) and chose adw-gtk3 for my GTK apps. Matching the colours helped, but I could still tell which toolkit I was using every time I opened a dropdown or adjusted a slider.
 
-I couldn’t find a Qt style that matched those details, so I built this one with the help of Codex. My goal is for the same controls to look and feel familiar whichever app I open.
+I wanted a style I could select in Qt6ct that would bring those controls closer to adw-gtk3 and follow my Noctalia palette as it changed. I built this one with the help of Codex. [See how it compares with other projects](#how-it-compares).
 
 > [!WARNING]
 > **AI-generated code.** I don’t have a programming background. I wanted a more cohesive desktop, so I used [OpenAI Codex](https://openai.com/codex/) to write and test this theme. Bugs may appear on other setups. Please review the code and build instructions before installing.
@@ -98,6 +98,19 @@ Choose a different style first and close apps using the theme. If you installed 
 ```sh
 sudo pacman -R adw-gtk3-for-qt
 ```
+
+## How it compares
+
+**adw-gtk3-for-qt** draws controls such as dropdowns, buttons and sliders in the style of adw-gtk3. You can select it directly in Qt5ct or Qt6ct without installing a separate theme engine or applying a stylesheet.
+
+| Project | What it provides | How it handles colours |
+| --- | --- | --- |
+| **adw-gtk3-for-qt** | Native Qt 5 and Qt 6 Widgets style inspired by adw-gtk3 | Uses your Qt palette by default. When you select [Noctalia’s KColorScheme](#optional-noctalia-colours), it watches `noctalia.colors` for live updates. |
+| [adwaita-qt (victorvintorez)](https://github.com/victorvintorez/adwaita-qt) | Native Qt 5 and Qt 6 style inspired by modern libadwaita | Watches GTK 4’s `gtk.css` for custom colours. Its automatic mode follows the desktop’s light, dark and contrast settings. |
+| [adwaita-qt (FedoraQt)](https://github.com/FedoraQt/adwaita-qt) | Native Qt 5 and Qt 6 style based on classic Adwaita. The project is archived. | Offers light, dark and two high-contrast variants. |
+| [KvLibadwaita](https://github.com/GabePoel/KvLibadwaita) | A libadwaita-inspired theme for the [Kvantum](https://github.com/tsujan/Kvantum) engine | Uses the colours defined by the selected Kvantum theme. |
+| [Adwaita Material You](https://github.com/FrancescoCaracciolo/adwaita-material-you) | Generates matching colours for GTK and Qt apps | Builds palettes from a colour or wallpaper and can recolour an installed Kvantum theme. |
+| [pywal16-libadwaita](https://github.com/eylles/pywal16-libadwaita) | Provides colour templates for GTK, Qt5ct, Qt6ct and Kvantum | Applies a pywal16 palette through templates for each toolkit. |
 
 ## Contributors
 
