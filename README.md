@@ -24,19 +24,30 @@ Qt6ct’s **Appearance** tab and **Toolbar button style** dropdown, shown with t
 
 ### Install with pacman on Arch Linux or CachyOS
 
-For **x86_64**, download the [precompiled package](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.0/adw-gtk3-for-qt-0.1.0-2-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.0/SHA256SUMS) into the same folder. Open a terminal there and verify the download.
+1. [Download the x86_64 package](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.0/adw-gtk3-for-qt-0.1.0-2-x86_64.pkg.tar.zst). Open a terminal in the folder where you saved it.
 
-```sh
-sha256sum --check --ignore-missing SHA256SUMS
-```
+   <details>
+   <summary>Verify the checksum before installing (optional)</summary>
 
-Check that the line for `adw-gtk3-for-qt-0.1.0-2-x86_64.pkg.tar.zst` says `OK`, then install it.
+   Save [SHA256SUMS](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.0/SHA256SUMS) in the same folder and run
 
-```sh
-sudo pacman -U ./adw-gtk3-for-qt-0.1.0-2-x86_64.pkg.tar.zst
-```
+   ```sh
+   sha256sum --check --ignore-missing SHA256SUMS
+   ```
 
-This installs both Qt versions. [Choose the theme](#choose-the-theme) to activate it. For updates, download the new package from [Releases](https://github.com/tachycodia/adw-gtk3-for-qt/releases) and repeat the steps with the new filename.
+   Look for `OK` next to the `.pkg.tar.zst` filename. If the check fails, stop and download the package again.
+
+   </details>
+
+2. Install the theme for Qt 5 and Qt 6 with pacman.
+
+   ```sh
+   sudo pacman -U ./adw-gtk3-for-qt-0.1.0-2-x86_64.pkg.tar.zst
+   ```
+
+3. In Qt6ct or Qt5ct, go to **Appearance → Style**, select **adw-gtk3-for-qt** and click **Apply**. On KDE Plasma, use [Application Style](#choose-the-theme). Reopen your apps.
+
+For updates, download the latest package from [Releases](https://github.com/tachycodia/adw-gtk3-for-qt/releases) and use its filename in the pacman command.
 
 ### Build from source on Arch Linux or CachyOS
 
