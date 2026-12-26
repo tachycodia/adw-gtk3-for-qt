@@ -1,6 +1,6 @@
 #include "paint.h"
 #include "style.h"
-#include <QComboBox>
+#include <QAbstractSpinBox>
 #include <QPainterPath>
 #include <QSlider>
 

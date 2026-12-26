@@ -4,7 +4,6 @@
 #include <QFontMetrics>
 #include <QFrame>
 #include <QListWidget>
-#include <QPushButton>
 #include <QStyleOption>
 
 int AdwStyle::pixelMetric(PixelMetric m, const QStyleOption *o, const QWidget *w) const

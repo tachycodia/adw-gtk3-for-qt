@@ -2,9 +2,7 @@
 #include "paint.h"
 #include "style.h"
 #include <QComboBox>
-#include <QLineEdit>
 #include <QListWidget>
-#include <QProgressBar>
 #include <QTabBar>
 
 using namespace Adw;

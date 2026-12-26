@@ -1,6 +1,5 @@
 #include "icons.h"
 #include "paint.h"
-#include <QPainterPath>
 #include <chrono>
 
 namespace Adw
