@@ -31,10 +31,11 @@ class AdwStyle final : public QCommonStyle
                             const QWidget *) const override;
 
   private:
-    void reload();
+    bool reload();
+    void refresh(QApplication *);
     void watch();
     void apply(QPalette &) const;
-    QString scheme;
+    QString scheme, settings, canonicalScheme, canonicalSettings;
     QColor surface, ink, accent, onAccent, popover;
     QPalette platformPalette, lastApplied;
     QFileSystemWatcher files;

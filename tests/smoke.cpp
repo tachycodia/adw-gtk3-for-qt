@@ -25,16 +25,21 @@
             return 1;                                                                                   \
         }                                                                                               \
     } while (false)
-static bool update(const QString &file, bool light)
+static QByteArray themeData(bool light)
 {
-    QSaveFile target(file);
-    if (!target.open(QIODevice::WriteOnly))
-        return false;
     QByteArray theme = "[Colors:View]\n";
     theme += light ? "BackgroundNormal=244,238,215\nForegroundNormal=27,26,24\n"
                    : "BackgroundNormal=41,37,20\nForegroundNormal=243,243,242\n";
     theme += "[Colors:Selection]\nBackgroundNormal=228,202,103\nForegroundNormal=37,34,24\n[Colors:"
              "Tooltip]\nBackgroundNormal=55,49,27\n";
+    return theme;
+}
+static bool update(const QString &file, bool light)
+{
+    QSaveFile target(file);
+    if (!target.open(QIODevice::WriteOnly))
+        return false;
+    const auto theme = themeData(light);
     return target.write(theme) == theme.size() && target.commit();
 }
 static int checkIcons()
@@ -139,6 +144,17 @@ static int checkItems()
     }
     return 0;
 }
+class PaletteEvents : public QObject
+{
+  public:
+    int count = 0;
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (object == qApp && event->type() == QEvent::ApplicationPaletteChange)
+            ++count;
+        return false;
+    }
+};
 class CountFrames : public QProgressBar
 {
   public:
@@ -208,6 +224,82 @@ int main(int argc, char **argv)
     VERIFY(waitForColor(QColor(41, 37, 20)));
     select("other.colors");
     VERIFY(waitForColor(windowColor));
+    select(file);
+    VERIFY(waitForColor(QColor(41, 37, 20)));
+    const QColor dark(41, 37, 20), light(244, 238, 215);
+    // Replace the entire Qtct configuration, including while opted out.
+    for (bool enabled : {false, true, false, true}) {
+        QSaveFile config(prefs.fileName());
+        VERIFY(config.open(QIODevice::WriteOnly));
+        const QByteArray data = QByteArray("[Appearance]\ncustom_palette=true\ncolor_scheme_path=") +
+                                (enabled ? "noctalia.conf\n" : "other.conf\n");
+        VERIFY(config.write(data) == data.size() && config.commit());
+        VERIFY(waitForColor(enabled ? dark : windowColor));
+    }
+    auto overwrite = [&](const QByteArray &data) {
+        QFile out(file);
+        return out.open(QIODevice::WriteOnly) && out.write(data) == data.size();
+    };
+    for (bool bright : {true, false}) {
+        VERIFY(overwrite(themeData(bright)));
+        VERIFY(waitForColor(bright ? light : dark));
+    }
+    VERIFY(overwrite("[Colors:View]\nBackgroundNormal=1,2,3\n"));
+    QTest::qWait(300);
+    VERIFY(app.palette().window().color() == dark);
+    VERIFY(overwrite(themeData(true)));
+    VERIFY(waitForColor(light));
+    VERIFY(QFile::remove(file));
+    VERIFY(waitForColor(windowColor));
+    VERIFY(update(file, false));
+    VERIFY(waitForColor(dark));
+
+    PaletteEvents events;
+    app.installEventFilter(&events);
+    VERIFY(update(dir.filePath("color-schemes/unrelated"), true));
+    VERIFY(update(dir.filePath(ct + "/unrelated"), true));
+    QTest::qWait(350);
+    VERIFY(events.count == 0 && app.palette().window().color() == dark);
+    app.removeEventFilter(&events);
+
+    const auto first = dir.filePath("one.colors");
+    const auto second = dir.filePath("two.colors");
+    VERIFY(update(first, false));
+    VERIFY(QFile::remove(file));
+    VERIFY(QFile::link(first, file));
+    QTest::qWait(300);
+    for (bool bright : {true, false}) {
+        VERIFY(update(first, bright));
+        VERIFY(waitForColor(bright ? light : dark));
+    }
+    VERIFY(update(second, false));
+    VERIFY(QFile::remove(file));
+    VERIFY(QFile::link(second, file));
+    QTest::qWait(300);
+    VERIFY(update(second, true));
+    VERIFY(waitForColor(light));
+    VERIFY(update(second, false));
+    VERIFY(waitForColor(dark));
+
+    // Recreating a missing target only notifies its own directory.
+    VERIFY(QFile::remove(second));
+    VERIFY(waitForColor(windowColor));
+    VERIFY(update(second, false));
+    VERIFY(waitForColor(dark));
+    QObject owner;
+    auto retained = app.style();
+    retained->setParent(&owner);
+    app.setStyle("Fusion");
+    VERIFY(update(second, true));
+    QTest::qWait(300);
+    app.setStyle(retained);
+    VERIFY(waitForColor(light));
+    VERIFY(update(second, false));
+    VERIFY(waitForColor(dark));
+    qputenv("ADW_GTK3_QT_SCHEME", "system");
+    VERIFY(app.setStyle(key));
+    app.setPalette(plain);
+    VERIFY(app.palette().window().color() == windowColor);
     qputenv("ADW_GTK3_QT_SCHEME", file.toUtf8());
     auto style = QStyleFactory::create(key);
     VERIFY(style);

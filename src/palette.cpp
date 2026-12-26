@@ -26,12 +26,11 @@ QString settingsPath()
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/" + name + "/" +
            name + ".conf";
 }
-QString schemePath()
+QString schemePath(const QString &path)
 {
     const QString forced = qEnvironmentVariable("ADW_GTK3_QT_SCHEME");
     if (!forced.isEmpty())
         return forced == "system" ? QString() : forced;
-    const QString path = settingsPath();
     if (path.isEmpty())
         return {};
     QSettings settings(path, QSettings::IniFormat);
@@ -79,66 +78,102 @@ AdwStyle::AdwStyle()
     connect(&files, &QFileSystemWatcher::directoryChanged, this, reschedule);
     connect(&files, &QFileSystemWatcher::fileChanged, this, reschedule);
     connect(&debounce, &QTimer::timeout, this, [this]() {
-        if (!active || !qApp || QApplication::closingDown())
-            return;
-        const bool wasActive = surface.isValid();
-        reload();
-        watch();
-        if (!surface.isValid() && !wasActive)
-            return;
-        QPalette next = qApp->palette();
-        if (!wasActive)
-            platformPalette = next;
-        if (surface.isValid())
-            apply(next);
-        else if (next == lastApplied)
-            next = platformPalette;
-        if (next != qApp->palette()) {
-            qApp->setPalette(next);
-            lastApplied = qApp->palette();
-        }
+        if (active && qApp && !QApplication::closingDown())
+            refresh(qApp);
     });
 }
 
-void AdwStyle::reload()
+void AdwStyle::refresh(QApplication *app)
+{
+    const bool wasValid = surface.isValid();
+    const bool changed = reload();
+    // An atomic replacement can drop a watch even when all colours are identical.
+    watch();
+    const QPalette current = app->palette();
+    if (!changed && (!surface.isValid() || current == lastApplied))
+        return;
+    QPalette next = current;
+    if (!wasValid)
+        platformPalette = current;
+    if (surface.isValid())
+        apply(next);
+    else if (current == lastApplied)
+        next = platformPalette;
+    if (next != current)
+        app->setPalette(next);
+    lastApplied = next;
+}
+
+bool AdwStyle::reload()
 {
     const QString previous = scheme;
-    scheme = schemePath();
-    if (scheme.isEmpty() || !QFileInfo::exists(scheme)) {
+    const bool wasValid = surface.isValid();
+    settings = settingsPath();
+    scheme = schemePath(settings);
+    if (scheme.isEmpty() || !QFileInfo(scheme).isFile()) {
         surface = QColor();
-        return;
+        return wasValid;
     }
-    if (scheme != previous)
-        surface = QColor();
     QSettings colors(scheme, QSettings::IniFormat);
-    QColor bg = rgb(colors, "Colors:View/BackgroundNormal");
-    QColor fg = rgb(colors, "Colors:View/ForegroundNormal");
-    QColor hi = rgb(colors, "Colors:Selection/BackgroundNormal");
-    QColor text = rgb(colors, "Colors:Selection/ForegroundNormal");
+    const QColor bg = rgb(colors, "Colors:View/BackgroundNormal");
+    const QColor fg = rgb(colors, "Colors:View/ForegroundNormal");
+    const QColor hi = rgb(colors, "Colors:Selection/BackgroundNormal");
+    const QColor text = rgb(colors, "Colors:Selection/ForegroundNormal");
     QColor menu = rgb(colors, "Colors:Tooltip/BackgroundNormal");
-    // Ignore partial files during a palette rewrite. Keep the last complete palette.
-    if (bg.isValid() && fg.isValid() && hi.isValid() && text.isValid()) {
-        surface = bg;
-        ink = fg;
-        accent = hi;
-        onAccent = text;
-        popover = menu.isValid() ? menu : Adw::mix(bg, fg, 8);
+    // Retain the last complete palette only for a rewrite of the same scheme.
+    if (!bg.isValid() || !fg.isValid() || !hi.isValid() || !text.isValid()) {
+        if (scheme != previous)
+            surface = QColor();
+        return wasValid != surface.isValid();
     }
+    if (!menu.isValid())
+        menu = Adw::mix(bg, fg, 8);
+    if (surface == bg && ink == fg && accent == hi && onAccent == text && popover == menu)
+        return false;
+    surface = bg;
+    ink = fg;
+    accent = hi;
+    onAccent = text;
+    popover = menu;
+    return true;
 }
+
 void AdwStyle::watch()
 {
-    // Both Qt settings and scheme files may be replaced by an atomic rename.
     QStringList wanted;
-    for (const QString &path : {scheme, settingsPath()}) {
-        if (path.isEmpty())
-            continue;
-        QFileInfo f(path);
-        if (f.isFile())
+    auto track = [&](const QString &path, QString &canonical) {
+        if (path.isEmpty()) {
+            canonical.clear();
+            return;
+        }
+        const QFileInfo file(path);
+        if (file.dir().exists())
+            wanted << file.absolutePath();
+        QString target;
+        if (file.isSymLink()) {
+            target = file.canonicalFilePath();
+            // A dangling link still tells us where to watch for recreation.
+            if (target.isEmpty())
+                target = file.symLinkTarget();
+        }
+        // The same link name can now refer to a different inode.
+        if (canonical != target && files.files().contains(path))
+            files.removePath(path);
+        canonical = target;
+        if (file.isFile())
             wanted << path;
-        if (f.dir().exists())
-            wanted << f.absolutePath();
-    }
-    auto current = files.files() + files.directories();
+        if (!target.isEmpty()) {
+            const QFileInfo resolved(target);
+            if (resolved.isFile())
+                wanted << target;
+            if (resolved.dir().exists())
+                wanted << resolved.absolutePath();
+        }
+    };
+    track(scheme, canonicalScheme);
+    track(settings, canonicalSettings);
+    wanted.removeDuplicates();
+    const auto current = files.files() + files.directories();
     for (const QString &path : current)
         if (!wanted.contains(path))
             files.removePath(path);
@@ -198,12 +233,15 @@ void AdwStyle::polish(QApplication *app)
 {
     QCommonStyle::polish(app);
     active = true;
-    watch();
+    refresh(app);
 }
 void AdwStyle::unpolish(QApplication *app)
 {
     active = false;
     debounce.stop();
+    const auto watched = files.files() + files.directories();
+    if (!watched.isEmpty())
+        files.removePaths(watched);
     QCommonStyle::unpolish(app);
 }
 void AdwStyle::polish(QWidget *w)
