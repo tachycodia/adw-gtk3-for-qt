@@ -1,3 +1,4 @@
+#include "icons.h"
 #include "paint.h"
 #include "style.h"
 #include <QComboBox>
@@ -167,7 +168,7 @@ void AdwStyle::drawControl(ControlElement ce, const QStyleOption *o, QPainter *p
                     label.rect = visualRect(o->direction, r, r.adjusted(0, 0, -15, 0));
             }
             label.fontMetrics = p->fontMetrics();
-            label.icon = symbolic(b->icon, b->iconSize, a.text(), p->device()->devicePixelRatioF());
+            label.icon = symbolic(b->icon, b->iconSize, a.text(), p, w);
             QCommonStyle::drawControl(CE_PushButtonLabel, &label, p, w);
         }
         return;
@@ -175,7 +176,7 @@ void AdwStyle::drawControl(ControlElement ce, const QStyleOption *o, QPainter *p
     case CE_ToolButtonLabel: {
         if (auto button = qstyleoption_cast<const QStyleOptionToolButton *>(o)) {
             QStyleOptionToolButton copy = *button;
-            copy.icon = symbolic(copy.icon, copy.iconSize, a.text(), p->device()->devicePixelRatioF());
+            copy.icon = symbolic(copy.icon, copy.iconSize, a.text(), p, w);
             QCommonStyle::drawControl(ce, &copy, p, w);
             return;
         }
@@ -184,8 +185,7 @@ void AdwStyle::drawControl(ControlElement ce, const QStyleOption *o, QPainter *p
     case CE_ComboBoxLabel: {
         if (auto combo = qstyleoption_cast<const QStyleOptionComboBox *>(o)) {
             QStyleOptionComboBox copy = *combo;
-            copy.currentIcon =
-                symbolic(copy.currentIcon, copy.iconSize, a.text(), p->device()->devicePixelRatioF());
+            copy.currentIcon = symbolic(copy.currentIcon, copy.iconSize, a.text(), p, w);
             QCommonStyle::drawControl(ce, &copy, p, w);
             return;
         }
@@ -193,7 +193,7 @@ void AdwStyle::drawControl(ControlElement ce, const QStyleOption *o, QPainter *p
     }
     case CE_MenuItem:
         if (auto m = qstyleoption_cast<const QStyleOptionMenuItem *>(o))
-            a.menuItem(*m, qobject_cast<const QComboBox *>(w));
+            a.menuItem(*m, qobject_cast<const QComboBox *>(w), w);
         return;
     case CE_MenuScroller:
         a.box(r, 0, a.popup);

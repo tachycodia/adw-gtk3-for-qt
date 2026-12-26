@@ -1,3 +1,4 @@
+#include "../src/icons.h"
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QComboBox>
@@ -33,6 +34,60 @@ static bool update(const QString &file, bool light)
              "Tooltip]\nBackgroundNormal=55,49,27\n";
     return target.write(theme) == theme.size() && target.commit();
 }
+static int checkIcons()
+{
+    QTemporaryDir root;
+    VERIFY(root.isValid());
+    VERIFY(QDir(root.path()).mkpath("probe/actions"));
+    QFile index(root.filePath("probe/index.theme"));
+    VERIFY(index.open(QIODevice::WriteOnly));
+    index.write("[Icon Theme]\nName=probe\nDirectories=actions\n[actions]\nSize=16\n"
+                "Type=Scalable\nMinSize=1\nMaxSize=256\n");
+    index.close();
+    QFile svg(root.filePath("probe/actions/vector-symbolic.svg"));
+    VERIFY(svg.open(QIODevice::WriteOnly));
+    svg.write("<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>"
+              "<rect width='16' height='16'/></svg>");
+    svg.close();
+    QPixmap fixed(16, 16);
+    fixed.fill(Qt::red);
+    VERIFY(fixed.save(root.filePath("probe/actions/fixed-symbolic.png")));
+    const auto paths = QIcon::themeSearchPaths();
+    const auto theme = QIcon::themeName();
+    QIcon::setThemeSearchPaths({root.path()});
+    QIcon::setThemeName("probe");
+    const auto raster = QIcon::fromTheme("fixed-symbolic");
+    const auto vector = QIcon::fromTheme("vector-symbolic");
+    if (vector.isNull())
+        qWarning() << "SVG icon engine unavailable, skipping vector check";
+    QImage image(64, 64, QImage::Format_ARGB32);
+    for (qreal scale : {1., 1.25, 1.5, 1.75, 2.}) {
+        image.setDevicePixelRatio(scale);
+        QPainter painter(&image);
+        auto tint = [&](const QIcon &icon) {
+            return Adw::tintedPixmap(icon, fixed.size(), Qt::green, &painter, nullptr);
+        };
+        const auto png = tint(raster);
+        VERIFY(png.size() == fixed.size() && png.devicePixelRatio() == 1);
+        VERIFY(tint(QIcon(fixed)).isNull());
+        if (!vector.isNull()) {
+            const auto pixmap = tint(vector);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+            // With high DPI enabled Qt 5 uses the screen instead of the image's DPR.
+            if (qApp->testAttribute(Qt::AA_UseHighDpiPixmaps))
+                scale = qApp->devicePixelRatio();
+#endif
+            VERIFY(pixmap.size() == fixed.size() * scale);
+            VERIFY(qFuzzyCompare(pixmap.devicePixelRatio(), scale));
+            VERIFY(pixmap.toImage().pixelColor(pixmap.rect().bottomRight()) == QColor(Qt::green));
+        }
+        const auto icon = Adw::symbolic(raster, fixed.size(), Qt::green, &painter, nullptr);
+        VERIFY(icon.pixmap(fixed.size(), QIcon::Disabled).toImage().pixelColor(8, 8) == QColor(Qt::green));
+    }
+    QIcon::setThemeSearchPaths(paths);
+    QIcon::setThemeName(theme);
+    return 0;
+}
 class CountFrames : public QProgressBar
 {
   public:
@@ -55,6 +110,7 @@ int main(int argc, char **argv)
     qputenv("QT_QPA_PLATFORMTHEME", "adw-test");
     qunsetenv("QT_STYLE_OVERRIDE");
     QApplication app(argc, argv);
+    VERIFY(checkIcons() == 0);
     const QString key = "adw-gtk3-for-qt";
     VERIFY(QStyleFactory::keys().contains(key));
     // Exercise the plugin with no Qtct or Noctalia installed.

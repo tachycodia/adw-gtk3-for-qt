@@ -24,7 +24,6 @@ inline QRect centered(QRect r, int w, int h)
 {
     return {r.x() + (r.width() - w) / 2, r.y() + (r.height() - h) / 2, w, h};
 }
-QIcon symbolic(const QIcon &source, QSize size, QColor color, qreal dpr);
 struct Paint {
     QPainter *p;
     const QStyleOption *opt;
@@ -48,7 +47,7 @@ struct Paint {
     void line(QPointF a, QPointF b, QColor c, qreal width = 1) const;
     void check(QRectF rect, QColor c, bool dash = false) const;
     void indicator(bool radio) const;
-    void menuItem(const QStyleOptionMenuItem &, bool combo) const;
+    void menuItem(const QStyleOptionMenuItem &, bool combo, const QWidget *w) const;
     void progress(const QStyleOptionProgressBar &, QStyle::ControlElement) const;
 };
 } // namespace Adw

@@ -1,24 +1,10 @@
+#include "icons.h"
 #include "paint.h"
 #include <QDateTime>
 #include <QPainterPath>
 
 namespace Adw
 {
-// Recolour monochrome actions at paint time. Multicolour application icons pass through.
-QIcon symbolic(const QIcon &source, QSize size, QColor color, qreal dpr)
-{
-    if (source.isNull() || !source.name().contains("-symbolic") || size.isEmpty())
-        return source;
-    QPixmap pixmap = source.pixmap(size * dpr);
-    if (pixmap.isNull())
-        return source;
-    pixmap.setDevicePixelRatio(dpr);
-    QPainter tint(&pixmap);
-    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    tint.fillRect(pixmap.rect(), color);
-    tint.end();
-    return QIcon(pixmap);
-}
 Paint::Paint(QPainter *painter, const QStyleOption *option) : p(painter), opt(option), r(opt->rect)
 {
     p->save();
@@ -108,7 +94,7 @@ void Paint::indicator(bool radio) const
     if (focus)
         ring(area, radius);
 }
-void Paint::menuItem(const QStyleOptionMenuItem &m, bool combo) const
+void Paint::menuItem(const QStyleOptionMenuItem &m, bool combo, const QWidget *w) const
 {
     // Qt's combo delegate fills the row with Window before calling CE_MenuItem.
     // Repaint it with the popover surface, leaving the gutter outside the highlight.
@@ -140,11 +126,17 @@ void Paint::menuItem(const QStyleOptionMenuItem &m, bool combo) const
     }
     if (!m.icon.isNull() || (!combo && m.maxIconWidth > 0)) {
         int extent = combo ? 16 : qMax(16, m.maxIconWidth);
-        if (!m.icon.isNull())
-            symbolic(m.icon, QSize(extent, extent), color, p->device()->devicePixelRatioF())
-                .paint(p,
-                       visual(centered(QRect(label.x(), row.y(), extent, row.height()), extent, extent)),
-                       Qt::AlignCenter, enabled ? QIcon::Normal : QIcon::Disabled);
+        if (!m.icon.isNull()) {
+            const QRect slot =
+                visual(centered(QRect(label.x(), row.y(), extent, row.height()), extent, extent));
+            const auto pixmap = tintedPixmap(m.icon, slot.size(), color, p, w);
+            if (pixmap.isNull())
+                m.icon.paint(p, slot, Qt::AlignCenter, enabled ? QIcon::Normal : QIcon::Disabled);
+            else {
+                const QSize size = pixmap.size() / pixmap.devicePixelRatio();
+                p->drawPixmap(centered(slot, size.width(), size.height()), pixmap);
+            }
+        }
         label.adjust(extent + 6, 0, 0, 0);
     }
     if (m.menuItemType == QStyleOptionMenuItem::SubMenu) {
