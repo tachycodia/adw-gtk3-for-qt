@@ -1,0 +1,184 @@
+#include <QAbstractItemView>
+#include <QApplication>
+#include <QComboBox>
+#include <QDebug>
+#include <QDir>
+#include <QImage>
+#include <QMenu>
+#include <QProgressBar>
+#include <QSaveFile>
+#include <QSettings>
+#include <QSpinBox>
+#include <QStyleFactory>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QVBoxLayout>
+
+#define VERIFY(test)                                                                                    \
+    do {                                                                                                \
+        if (!(test)) {                                                                                  \
+            qCritical() << "failed at line" << __LINE__ << #test;                                       \
+            return 1;                                                                                   \
+        }                                                                                               \
+    } while (false)
+static bool update(const QString &file, bool light)
+{
+    QSaveFile target(file);
+    if (!target.open(QIODevice::WriteOnly))
+        return false;
+    QByteArray theme = "[Colors:View]\n";
+    theme += light ? "BackgroundNormal=244,238,215\nForegroundNormal=27,26,24\n"
+                   : "BackgroundNormal=41,37,20\nForegroundNormal=243,243,242\n";
+    theme += "[Colors:Selection]\nBackgroundNormal=228,202,103\nForegroundNormal=37,34,24\n[Colors:"
+             "Tooltip]\nBackgroundNormal=55,49,27\n";
+    return target.write(theme) == theme.size() && target.commit();
+}
+class CountFrames : public QProgressBar
+{
+  public:
+    int frames = 0;
+    void paintEvent(QPaintEvent *ev) override
+    {
+        ++frames;
+        QProgressBar::paintEvent(ev);
+    }
+};
+int main(int argc, char **argv)
+{
+    QTemporaryDir dir;
+    VERIFY(dir.isValid());
+    auto file = dir.filePath("color-schemes/noctalia.colors");
+    VERIFY(QDir(dir.path()).mkpath("color-schemes"));
+    qunsetenv("ADW_GTK3_QT_SCHEME");
+    qputenv("XDG_DATA_HOME", dir.path().toUtf8());
+    qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
+    qputenv("QT_QPA_PLATFORMTHEME", "adw-test");
+    qunsetenv("QT_STYLE_OVERRIDE");
+    QApplication app(argc, argv);
+    const QString key = "adw-gtk3-for-qt";
+    VERIFY(QStyleFactory::keys().contains(key));
+    // Exercise the plugin with no Qtct or Noctalia installed.
+    VERIFY(app.setStyle(key));
+    QPalette plain;
+    const QColor windowColor("#283044");
+    plain.setColor(QPalette::Window, windowColor);
+    plain.setColor(QPalette::Highlight, QColor("#7c95ec"));
+    app.setPalette(plain);
+    VERIFY(app.palette().window().color() == windowColor);
+    VERIFY(app.palette().highlight().color() == QColor("#7c95ec"));
+    const auto ct = QString("qt%1ct").arg(QT_VERSION_MAJOR);
+    QSettings prefs(dir.filePath(ct + "/" + ct + ".conf"), QSettings::IniFormat);
+    auto select = [&](QString path, bool enabled = true) {
+        prefs.setValue("Appearance/custom_palette", enabled);
+        prefs.setValue("Appearance/color_scheme_path", path);
+        prefs.sync();
+    };
+    auto waitForColor = [&](QColor expected) {
+        for (int i = 0; i < 40 && app.palette().window().color() != expected; ++i)
+            QTest::qWait(50);
+        return app.palette().window().color() == expected;
+    };
+    VERIFY(update(file, false));
+    select(file);
+    // Another desktop should ignore even a complete set of old Qtct files.
+    VERIFY(app.setStyle(key));
+    app.setPalette(plain);
+    VERIFY(app.palette().window().color() == windowColor);
+    qputenv("QT_QPA_PLATFORMTHEME", "qt6ct");
+    select({});
+    VERIFY(app.setStyle(key));
+    app.setPalette(plain);
+    VERIFY(app.palette().window().color() == windowColor);
+    select("other.conf");
+    QTest::qWait(230);
+    VERIFY(app.palette().window().color() == windowColor);
+    select("noctalia.conf");
+    VERIFY(waitForColor(QColor(41, 37, 20)));
+    select(file, false);
+    VERIFY(waitForColor(windowColor));
+    select(file);
+    VERIFY(waitForColor(QColor(41, 37, 20)));
+    select("other.colors");
+    VERIFY(waitForColor(windowColor));
+    qputenv("ADW_GTK3_QT_SCHEME", file.toUtf8());
+    auto style = QStyleFactory::create(key);
+    VERIFY(style);
+    app.setStyle(style);
+    app.setPalette(style->standardPalette());
+    VERIFY(app.styleSheet().isEmpty());
+    VERIFY(app.palette().window().color() == QColor(41, 37, 20));
+    VERIFY(app.palette().highlight().color() == QColor(228, 202, 103));
+    QWidget window;
+    QVBoxLayout layout(&window);
+    QComboBox combo;
+    combo.addItems({"Text below icons", "Text next to icons", "Icons", "Text"});
+    combo.setCurrentIndex(1);
+    combo.setMinimumWidth(170);
+    QSpinBox spin;
+    layout.addWidget(&combo);
+    layout.addWidget(&spin);
+    CountFrames progress;
+    progress.setRange(0, 0);
+    layout.addWidget(&progress);
+    window.show();
+    QTest::qWait(200);
+    VERIFY(progress.frames >= 3);
+    progress.setRange(0, 100);
+    progress.setValue(50);
+    QTest::qWait(80);
+    int settled = progress.frames;
+    QTest::qWait(100);
+    VERIFY(progress.frames == settled);
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        spin.setLayoutDirection(direction);
+        const int y = spin.height() / 2;
+        auto x = [&](int distance) {
+            return direction == Qt::LeftToRight ? spin.width() - distance : distance;
+        };
+        QTest::mouseClick(&spin, Qt::LeftButton, {}, QPoint(x(16), y));
+        VERIFY(spin.value() == 1);
+        QTest::mouseClick(&spin, Qt::LeftButton, {}, QPoint(x(53), y));
+        VERIFY(spin.value() == 0);
+    }
+    combo.showPopup();
+    QTest::qWait(80);
+    auto view = combo.view();
+    auto popup = view->window();
+    VERIFY(popup->isVisible());
+    const QRect row = view->visualRect(view->currentIndex());
+    VERIFY(row.height() >= 30);
+    VERIFY(popup->height() >= 4 * row.height() + 12);
+    const auto image = popup->grab().toImage();
+    VERIFY(image.pixelColor(0, 0).alpha() < 20);
+    QPoint offset = view->viewport()->mapTo(popup, QPoint(0, 0));
+    QColor gutter = image.pixelColor((offset + QPoint(2, row.center().y())) * image.devicePixelRatio());
+    QColor selected = image.pixelColor((offset + QPoint(row.right() - 14, row.center().y())) *
+                                       image.devicePixelRatio());
+    VERIFY(gutter == QColor(55, 49, 27));
+    VERIFY(selected != gutter && selected != app.palette().highlight().color());
+    QTest::keyClick(view, Qt::Key_Down);
+    QTest::keyClick(view, Qt::Key_Return);
+    QTest::qWait(100);
+    VERIFY(combo.currentIndex() == 2);
+    combo.showPopup();
+    QTest::qWait(50);
+    QTest::keyClick(view, Qt::Key_Escape);
+    QTest::qWait(60);
+    VERIFY(!popup->isVisible() && combo.currentIndex() == 2);
+    QMenu menu;
+    menu.addAction("Open");
+    menu.addSeparator();
+    menu.addAction("Close");
+    menu.popup({40, 40});
+    QTest::qWait(50);
+    VERIFY(menu.grab().toImage().pixelColor(0, 0).alpha() < 20);
+    menu.hide();
+    for (bool light : {true, false}) {
+        VERIFY(update(file, light));
+        const auto expected = light ? QColor(244, 238, 215) : QColor(41, 37, 20);
+        VERIFY(waitForColor(expected));
+    }
+    app.setStyle("Fusion");
+    VERIFY(app.style()->objectName() == "fusion");
+    qInfo() << "Passed with Qt" << qVersion();
+}
