@@ -230,10 +230,12 @@ QRect AdwStyle::subControlRect(ComplexControl cc, const QStyleOptionComplex *o, 
         };
         if (cc == CC_ScrollBar) {
             const qint64 range = qint64(s->maximum) - s->minimum;
-            const int thumb =
-                range <= 0
-                    ? length
-                    : qMin(length, qMax(40, int(qint64(s->pageStep) * length / (range + s->pageStep))));
+            // Hand-built style options can supply a negative page step.
+            const qint64 total = range + s->pageStep;
+            const int minimum = pixelMetric(PM_ScrollBarSliderMin, s, w);
+            const int thumb = range <= 0 || s->pageStep < 0
+                                  ? length
+                                  : qMin(length, qMax(minimum, int(qint64(s->pageStep) * length / total)));
             const int pos = sliderPositionFromValue(s->minimum, s->maximum, s->sliderPosition,
                                                     length - thumb, s->upsideDown);
             if (sc == SC_ScrollBarGroove)
@@ -259,6 +261,8 @@ QRect AdwStyle::subControlRect(ComplexControl cc, const QStyleOptionComplex *o, 
 QStyle::SubControl AdwStyle::hitTestComplexControl(ComplexControl cc, const QStyleOptionComplex *o,
                                                    const QPoint &pt, const QWidget *w) const
 {
+    if (!o)
+        return SC_None;
     if (cc == CC_SpinBox)
         for (auto sc : {SC_SpinBoxUp, SC_SpinBoxDown, SC_SpinBoxEditField})
             if (subControlRect(cc, o, sc, w).contains(pt))

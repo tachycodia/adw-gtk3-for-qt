@@ -59,6 +59,8 @@ void AdwStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex *
             if (!drawn(sc))
                 continue;
             const QRect button = rect(sc);
+            if (button.isEmpty())
+                continue;
             const bool up = sc == SC_SpinBoxUp;
             const bool enabled =
                 a.enabled && (spin->stepEnabled & (up ? QAbstractSpinBox::StepUpEnabled
@@ -68,10 +70,14 @@ void AdwStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex *
             p->fillRect(a.rtl ? button.right() : button.left(), button.top(), 1, button.height(),
                         alpha(a.fg, 35));
             const QColor color = a.shade(enabled ? 90 : 50);
-            QPointF c = QRectF(button).center();
-            a.line(c - QPointF(4, 0), c + QPointF(4, 0), color, 2);
+            // Leave room for the separator and the round ends of the strokes.
+            const qreal arm = qMin(4., (button.width() - 4) / 2.);
+            if (arm <= 0)
+                continue;
+            const QPointF c = QRectF(button).center();
+            a.line(c - QPointF(arm, 0), c + QPointF(arm, 0), color, 2);
             if (up)
-                a.line(c - QPointF(0, 4), c + QPointF(0, 4), color, 2);
+                a.line(c - QPointF(0, arm), c + QPointF(0, arm), color, 2);
         }
         return;
     }

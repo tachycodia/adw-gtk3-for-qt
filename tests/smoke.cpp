@@ -14,6 +14,7 @@
 #include <QSettings>
 #include <QSpinBox>
 #include <QStyleFactory>
+#include <QStyleOption>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QVBoxLayout>
@@ -144,6 +145,49 @@ static int checkItems()
     }
     return 0;
 }
+static int checkGeometry(QStyle *style)
+{
+    using S = QStyle;
+    VERIFY(style->hitTestComplexControl(S::CC_Slider, nullptr, QPoint()) == S::SC_None);
+    QStyleOptionSlider scroll;
+    scroll.rect = QRect(0, 0, 160, 12);
+    scroll.orientation = Qt::Horizontal;
+    scroll.minimum = 0;
+    scroll.maximum = 100;
+    scroll.pageStep = -100;
+    VERIFY(style->subControlRect(S::CC_ScrollBar, &scroll, S::SC_ScrollBarSlider) == scroll.rect);
+    scroll.pageStep = 0;
+    VERIFY(style->subControlRect(S::CC_ScrollBar, &scroll, S::SC_ScrollBarSlider).width() == 40);
+
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        for (int width : {10, 24, 26, 40}) {
+            QStyleOptionSpinBox spin;
+            spin.rect = QRect(0, 0, width, 34);
+            spin.direction = direction;
+            spin.buttonSymbols = QAbstractSpinBox::PlusMinus;
+            spin.frame = true;
+            auto render = [&](QStyle::SubControls parts) {
+                QImage image(spin.rect.size(), QImage::Format_ARGB32);
+                image.fill(Qt::transparent);
+                QPainter painter(&image);
+                spin.subControls = parts;
+                style->drawComplexControl(S::CC_SpinBox, &spin, &painter);
+                painter.end();
+                return image;
+            };
+            const auto frame = render(S::SC_SpinBoxFrame);
+            for (auto part : {S::SC_SpinBoxUp, S::SC_SpinBoxDown}) {
+                const auto painted = render(S::SC_SpinBoxFrame | part);
+                const QRect button = style->subControlRect(S::CC_SpinBox, &spin, part);
+                VERIFY((painted == frame) == button.isEmpty());
+                for (int x = 0; x < width; ++x)
+                    if (!button.contains(x, 17))
+                        VERIFY(painted.pixel(x, 17) == frame.pixel(x, 17));
+            }
+        }
+    }
+    return 0;
+}
 class PaletteEvents : public QObject
 {
   public:
@@ -183,6 +227,7 @@ int main(int argc, char **argv)
     // Exercise the plugin with no Qtct or Noctalia installed.
     VERIFY(app.setStyle(key));
     VERIFY(checkItems() == 0);
+    VERIFY(checkGeometry(app.style()) == 0);
     QPalette plain;
     const QColor windowColor("#283044");
     plain.setColor(QPalette::Window, windowColor);

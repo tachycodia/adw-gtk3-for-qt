@@ -1,7 +1,7 @@
 #include "icons.h"
 #include "paint.h"
-#include <QDateTime>
 #include <QPainterPath>
+#include <chrono>
 
 namespace Adw
 {
@@ -183,7 +183,12 @@ void Paint::progress(const QStyleOptionProgressBar &bar, S::ControlElement part)
                                     (double(bar.progress) - bar.minimum) /
                                         qMax(1., double(bar.maximum) - bar.minimum),
                                     1.);
-        double start = busy ? .7 * qAbs((QDateTime::currentMSecsSinceEpoch() % 1600) / 800. - 1.) : 0;
+        double start = 0;
+        if (busy) {
+            using namespace std::chrono;
+            const auto elapsed = duration_cast<milliseconds>(steady_clock::now().time_since_epoch());
+            start = .7 * qAbs((elapsed.count() % 1600) / 800. - 1.);
+        }
         if ((h ? rtl : true) != bar.invertedAppearance)
             start = 1. - start - frac;
         QRectF fill = track;
