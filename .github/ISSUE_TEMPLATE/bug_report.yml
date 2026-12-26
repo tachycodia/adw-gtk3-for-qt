@@ -1,0 +1,61 @@
+name: Bug report
+description: Report a visual glitch, broken control, crash or installation problem in adw-gtk3-for-qt.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing adw-gtk3-for-qt! Please [check existing reports](https://github.com/tachycodia/adw-gtk3-for-qt/issues?q=is%3Aissue) first and describe one problem per issue.
+        A title like **Qt6ct dropdown clips text at 125% scale** helps others find your report.
+  - type: input
+    id: application
+    attributes:
+      label: Which app is affected?
+      description: Include the app version and Qt version if you know them. For setup problems, enter the installer or build tool.
+      placeholder: Qt6ct 0.11, Qt 6.12.1
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What happened and what did you expect?
+      description: Name the control or window involved. If you tried another style such as Fusion, mention whether the problem also appeared there.
+      placeholder: The last line in the dropdown is cut off. I expected to see the whole label.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with the app or command you opened. If it only happens sometimes, tell us how often.
+      placeholder: |
+        1. Set display scaling to 125%.
+        2. Open Qt6ct and go to Interface.
+        3. Open the toolbar button style dropdown.
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop setup
+      description: Include your Linux distribution, desktop or window manager, Wayland or X11, and display scale if known.
+      placeholder: CachyOS, niri, Wayland, 125%
+    validations:
+      required: true
+  - type: input
+    id: installation
+    attributes:
+      label: Theme version and installation method
+      description: Include the package version or Git commit if available. On Arch or CachyOS, run `pacman -Q adw-gtk3-for-qt`.
+      placeholder: 0.1.0-2, installed with pacman from GitHub Releases
+  - type: input
+    id: appearance
+    attributes:
+      label: Style and colour settings
+      description: How did you select the style? Mention your colour scheme, any active stylesheets and whether you use Noctalia.
+      placeholder: Qt6ct, Noctalia KColorScheme, dark palette, no stylesheets
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or error messages
+      description: For visual bugs, drag in a cropped screenshot. For crashes or build problems, paste the relevant error. Reports are public, so remove personal information first.
