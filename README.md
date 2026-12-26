@@ -24,12 +24,12 @@ Qt6ct’s **Appearance** tab and **Toolbar button style** dropdown, shown with t
 
 ### Install with pacman on Arch Linux or CachyOS
 
-1. [Download the x86_64 package](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.0/adw-gtk3-for-qt-0.1.0-2-x86_64.pkg.tar.zst). Open a terminal in the folder where you saved it.
+1. [Download the x86_64 package](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.1/adw-gtk3-for-qt-0.1.1-1-x86_64.pkg.tar.zst). Open a terminal in the folder where you saved it.
 
    <details>
    <summary>Verify the checksum before installing (optional)</summary>
 
-   Save [SHA256SUMS](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.0/SHA256SUMS) in the same folder and run
+   Save [SHA256SUMS](https://github.com/tachycodia/adw-gtk3-for-qt/releases/download/v0.1.1/SHA256SUMS) in the same folder and run
 
    ```sh
    sha256sum --check --ignore-missing SHA256SUMS
@@ -42,7 +42,7 @@ Qt6ct’s **Appearance** tab and **Toolbar button style** dropdown, shown with t
 2. Install the theme for Qt 5 and Qt 6 with pacman.
 
    ```sh
-   sudo pacman -U ./adw-gtk3-for-qt-0.1.0-2-x86_64.pkg.tar.zst
+   sudo pacman -U ./adw-gtk3-for-qt-0.1.1-1-x86_64.pkg.tar.zst
    ```
 
 3. In Qt6ct or Qt5ct, go to **Appearance → Style**, select **adw-gtk3-for-qt** and click **Apply**. On KDE Plasma, use [Application Style](#choose-the-theme). Reopen your apps.
