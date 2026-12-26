@@ -14,6 +14,21 @@ void AdwStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *o, QPainte
 {
     if (!o)
         return;
+    switch (pe) {
+    case PE_FrameDefaultButton:
+    case PE_FrameTabBarBase:
+    case PE_FrameTabWidget:
+    case PE_FrameMenu:
+    case PE_PanelMenuBar:
+    case PE_PanelToolBar:
+    case PE_PanelStatusBar:
+    case PE_FrameStatusBarItem:
+    case PE_PanelScrollAreaCorner:
+    case PE_IndicatorToolBarHandle:
+        return;
+    default:
+        break;
+    }
     Paint a(p, o);
     const QRect r = o->rect;
     switch (pe) {
@@ -121,17 +136,6 @@ void AdwStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *o, QPainte
                      (o->state & State_Horizontal) ? r.height() - 8 : 1),
               0, a.shade(15));
         return;
-    case PE_FrameDefaultButton:
-    case PE_FrameTabBarBase:
-    case PE_FrameTabWidget:
-    case PE_FrameMenu:
-    case PE_PanelMenuBar:
-    case PE_PanelToolBar:
-    case PE_PanelStatusBar:
-    case PE_FrameStatusBarItem:
-    case PE_PanelScrollAreaCorner:
-    case PE_IndicatorToolBarHandle:
-        return;
     default:
         break;
     }
@@ -142,6 +146,20 @@ void AdwStyle::drawControl(ControlElement ce, const QStyleOption *o, QPainter *p
 {
     if (!o)
         return;
+    switch (ce) {
+    case CE_MenuVMargin:
+    case CE_MenuHMargin:
+    case CE_MenuEmptyArea:
+    case CE_MenuBarEmptyArea:
+    case CE_ToolBar:
+    case CE_ScrollBarSubPage:
+    case CE_ScrollBarAddPage:
+    case CE_ScrollBarSubLine:
+    case CE_ScrollBarAddLine:
+        return;
+    default:
+        break;
+    }
     Paint a(p, o);
     const QRect r = o->rect;
     switch (ce) {
@@ -218,11 +236,19 @@ void AdwStyle::drawControl(ControlElement ce, const QStyleOption *o, QPainter *p
         return;
     case CE_ItemViewItem: {
         if (auto v = qstyleoption_cast<const QStyleOptionViewItem *>(o)) {
+            const bool list = qobject_cast<const QListWidget *>(w);
+            const bool selected = v->state & State_Selected;
+            if (!selected && !list) {
+                QCommonStyle::drawControl(ce, v, p, w);
+                return;
+            }
             QStyleOptionViewItem copy = *v;
-            copy.palette.setColor(QPalette::HighlightedText, a.text());
-            if (copy.state & State_Selected)
-                copy.palette.setColor(QPalette::Text, a.text());
-            if (qobject_cast<const QListWidget *>(w))
+            if (selected) {
+                const auto text = a.text();
+                copy.palette.setColor(QPalette::HighlightedText, text);
+                copy.palette.setColor(QPalette::Text, text);
+            }
+            if (list)
                 copy.rect.adjust(5, 0, -5, 0);
             QCommonStyle::drawControl(ce, &copy, p, w);
             return;
@@ -297,16 +323,6 @@ void AdwStyle::drawControl(ControlElement ce, const QStyleOption *o, QPainter *p
                                 : 30));
         return;
     }
-    case CE_MenuVMargin:
-    case CE_MenuHMargin:
-    case CE_MenuEmptyArea:
-    case CE_MenuBarEmptyArea:
-    case CE_ToolBar:
-    case CE_ScrollBarSubPage:
-    case CE_ScrollBarAddPage:
-    case CE_ScrollBarSubLine:
-    case CE_ScrollBarAddLine:
-        return;
     default:
         break;
     }

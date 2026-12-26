@@ -5,7 +5,10 @@
 #include <QDebug>
 #include <QDir>
 #include <QImage>
+#include <QListWidget>
 #include <QMenu>
+#include <QTableView>
+#include <QTreeView>
 #include <QProgressBar>
 #include <QSaveFile>
 #include <QSettings>
@@ -88,6 +91,54 @@ static int checkIcons()
     QIcon::setThemeName(theme);
     return 0;
 }
+static int checkItems()
+{
+    QTableView table;
+    QTreeView tree;
+    QListView list;
+    QListWidget widget;
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        QImage reference;
+        for (auto view : QList<QAbstractItemView *>{&table, &tree, &list, &widget}) {
+            QImage image(160, 8 * 32, QImage::Format_ARGB32);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            for (int row = 0; row < 8; ++row) {
+                QStyleOptionViewItem item;
+                item.rect = QRect(0, row * 32, 160, 32);
+                item.direction = direction;
+                item.displayAlignment = Qt::AlignLeft | Qt::AlignVCenter;
+                item.text = "Example";
+                item.features = QStyleOptionViewItem::HasDisplay;
+                item.state = QStyle::State_Enabled | QStyle::State_Active;
+                if (row % 2)
+                    item.features |= QStyleOptionViewItem::Alternate;
+                if (row == 1)
+                    item.state |= QStyle::State_MouseOver;
+                if (row == 2)
+                    item.state |= QStyle::State_HasFocus;
+                if (row == 3) {
+                    item.palette.setColor(QPalette::Text, Qt::red);
+                    item.backgroundBrush = Qt::yellow;
+                }
+                if (row >= 4)
+                    item.state |= QStyle::State_Selected;
+                if (row == 5)
+                    item.state &= ~QStyle::State_Active;
+                if (row >= 6)
+                    item.state &= ~QStyle::State_Enabled;
+                view->style()->drawControl(QStyle::CE_ItemViewItem, &item, &painter, view);
+            }
+            painter.end();
+            if (view == &table)
+                reference = image;
+            VERIFY((image == reference) == (view != &widget));
+            VERIFY(image.pixelColor(10, 3 * 32 + 1) == QColor(Qt::yellow));
+            VERIFY((image.pixelColor(0, 4 * 32 + 16).alpha() == 0) == (view == &widget));
+        }
+    }
+    return 0;
+}
 class CountFrames : public QProgressBar
 {
   public:
@@ -115,6 +166,7 @@ int main(int argc, char **argv)
     VERIFY(QStyleFactory::keys().contains(key));
     // Exercise the plugin with no Qtct or Noctalia installed.
     VERIFY(app.setStyle(key));
+    VERIFY(checkItems() == 0);
     QPalette plain;
     const QColor windowColor("#283044");
     plain.setColor(QPalette::Window, windowColor);
